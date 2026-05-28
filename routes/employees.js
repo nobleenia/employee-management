@@ -54,10 +54,14 @@ router.get('/', authenticate, async (req, res, next) => {
 // Claim an employee record
 router.post('/claim', authenticate, async (req, res, next) => {
   try {
-    const userEmail = req.user.email;
+    const userEmail = req.user?.email || req.body.email;
+    if (!userEmail) {
+      return res.status(400).json({ msg: 'Email is required to claim a profile' });
+    }
+
     // For simplicity, we find an employee by email that isn't claimed
     const employee = await Employee.findOneAndUpdate(
-      { email: req.body.email, organizationId: req.user.organizationId, userId: { $exists: false } },
+      { email: userEmail, organizationId: req.user.organizationId, userId: { $exists: false } },
       { userId: req.user.id },
       { new: true }
     );

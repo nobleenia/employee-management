@@ -7,24 +7,38 @@ const Document = require('../models/Document');
 const authenticate = require('../middleware/auth');
 const path = require('path');
 
-// Configure Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'mock-cloud-name',
-  api_key: process.env.CLOUDINARY_API_KEY || 'mock-api-key',
-  api_secret: process.env.CLOUDINARY_API_SECRET || 'mock-secret'
-});
+const hasCloudinaryConfig = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
 
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: 'employee_documents',
-    format: async (req, file) => path.extname(file.originalname).slice(1),
-    public_id: (req, file) => Date.now() + '-' + file.originalname.split('.')[0]
-  },
-});
-const upload = multer({ storage: storage });
+let uploadMiddleware = null;
 
-router.post('/upload', authenticate, upload.single('document'), async (req, res) => {
+if (hasCloudinaryConfig) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
+  });
+
+  const storage = new CloudinaryStorage({
+    cloudinary,
+    params: {
+      folder: 'employee_documents',
+      format: async (req, file) => path.extname(file.originalname).slice(1),
+      public_id: (req, file) => Date.now() + '-' + file.originalname.split('.')[0]
+    },
+  });
+  uploadMiddleware = multer({ storage }).single('document');
+}
+
+router.post('/upload', authenticate, (req, res, next) => {
+  if (!uploadMiddleware) {
+    return res.status(503).json({ message: 'Document uploads are not configured' });
+  }
+  return uploadMiddleware(req, res, next);
+}, async (req, res) => {
   try {
     const { employeeId, name } = req.body;
     const document = await Document.create({

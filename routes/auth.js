@@ -69,8 +69,8 @@ router.post(
         await employee.save();
 
         const token = jwt.sign(
-          { id: user.id, name: user.name, role: user.role, organizationId: employee.organizationId },
-          process.env.JWT_SECRET || 'secret',
+          { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: employee.organizationId },
+          process.env.JWT_SECRET,
           { expiresIn: '1h' }
         );
 
@@ -81,7 +81,7 @@ router.post(
           maxAge: 3600000 
         });
 
-        return res.json({ msg: 'Registration successful', user: { name: user.name, role: user.role, organizationId: user.organizationId } });
+        return res.json({ msg: 'Registration successful', user: { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId } });
       }
 
       // Check if user already exists
@@ -112,8 +112,8 @@ router.post(
 
       // Generate token
       const token = jwt.sign(
-        { id: user.id, name: user.name, role: user.role, organizationId: organization._id },
-        process.env.JWT_SECRET || 'secret',
+        { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: organization._id },
+        process.env.JWT_SECRET,
         { expiresIn: '1h' }
       );
 
@@ -124,7 +124,7 @@ router.post(
         maxAge: 3600000 
       });
 
-      res.json({ msg: 'Registration successful', user: { name: user.name, role: user.role, organizationId: user.organizationId } });
+      res.json({ msg: 'Registration successful', user: { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId } });
     } catch (err) {
       console.error('Server Error:', err);
       res.status(500).json({ msg: 'Server Error' });
@@ -148,8 +148,8 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, name: user.name, role: user.role, organizationId: user.organizationId },
-      process.env.JWT_SECRET || 'secret',
+      { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId },
+      process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
 
@@ -160,7 +160,7 @@ router.post('/login', async (req, res) => {
       maxAge: 3600000
     });
 
-    res.json({ msg: 'Login successful', user: { name: user.name, role: user.role, organizationId: user.organizationId } });
+    res.json({ msg: 'Login successful', user: { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId } });
   } catch (err) {
     console.error('Server Error:', err.message);
     res.status(500).json({ msg: 'Server Error' });

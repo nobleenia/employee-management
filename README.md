@@ -96,30 +96,33 @@ npm install
 ### Environment Variables
 Create a .env file in the root directory and configure the following variables:
 ```
-MONGO_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/employeeManagement?retryWrites=true&w=majority
+MONGO_URI=mongodb://localhost:27017/employee-management
 PORT=3000
 JWT_SECRET=your_super_secret_key
+CLOUDINARY_CLOUD_NAME=<optional-for-documents>
+CLOUDINARY_API_KEY=<optional-for-documents>
+CLOUDINARY_API_SECRET=<optional-for-documents>
 ```
 
 ## Running the Application
 
 ### Locally  
-1. Start MongoDB:
+1. Start the server in watch mode:
 
 ```
-mongod
+npm run dev
 ```
 
-2. Start the server:
-
-```
-npm start
-```
-
-3. Open the app in the browser:
+2. Open the app in the browser:
 
 ```
 http://localhost:3000
+```
+
+If you prefer production mode locally:
+
+```
+npm start
 ```
 
 ### Using Docker  
@@ -134,6 +137,8 @@ docker-compose up --build -d
 ```
 http://localhost:3000
 ```
+
+For document uploads to work in any environment, provide real Cloudinary credentials in `.env` or your host's secret store.
 
 ## API Endpoints  
 
