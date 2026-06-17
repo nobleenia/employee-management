@@ -27,8 +27,15 @@ function switchPage(page) {
     currentView = page;
     document.querySelectorAll('.page-content').forEach(p => p.style.display = 'none');
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
-    
-    document.getElementById(`page-${page}`).style.display = 'block';
+
+    const targetPage = document.getElementById(`page-${page}`);
+    if (!targetPage) {
+        console.error(`Page not found: page-${page}`);
+        showToast('Page not found', 'error');
+        return;
+    }
+    targetPage.style.display = 'block';
+
     const activeNav = document.querySelector(`.nav-item[data-target="${page}"]`);
     if(activeNav) activeNav.classList.add('active');
 
@@ -867,11 +874,15 @@ async function updateLeave(id, status) {
 
 async function fetchEmployeesList() {
     try {
-        const res = await fetch('/api/employees');
-        if (!res.ok) return [];
+        const res = await fetch('/api/employees?limit=100', { credentials: 'same-origin' });
+        if (!res.ok) {
+            console.error('Could not fetch employees:', res.status, await res.text());
+            return [];
+        }
         const data = await res.json();
         return data.employees || data || [];
-    } catch {
+    } catch (err) {
+        console.error('Could not fetch employees:', err);
         return [];
     }
 }
@@ -932,53 +943,81 @@ async function editEmployee(id) {
 // Docs
 async function initDocumentsPage() {
     const select = document.getElementById('doc-employee');
+    const tbody = document.getElementById('documents-table-body');
+    const form = document.getElementById('document-upload-form');
+
+    if (!select || !tbody || !form) {
+        console.error('Documents page elements are missing');
+        showToast('Documents page is not configured correctly', 'error');
+        return;
+    }
+
     const employees = await fetchEmployeesList();
     select.innerHTML = '<option value="">Select Employee...</option>';
-    employees.forEach(emp => {
-        select.innerHTML += `<option value="${emp._id}">${emp.name} ${emp.surname}</option>`;
-    });
-    select.onchange = loadDocuments;
 
-    document.getElementById('document-upload-form').onsubmit = handleDocUpload;
+    if (!employees.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#64748b;">No employees found. Add at least one employee before uploading documents.</td></tr>';
+    } else {
+        employees.forEach(emp => {
+            select.innerHTML += `<option value="${emp._id}">${escapeHtml(emp.name)} ${escapeHtml(emp.surname)}</option>`;
+        });
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#64748b;">Select an employee above to view their documents, or upload a new one.</td></tr>';
+    }
+
+    select.onchange = loadDocuments;
+    form.onsubmit = handleDocUpload;
 }
 
 async function loadDocuments() {
     const tbody = document.getElementById('documents-table-body');
-    const empId = document.getElementById('doc-employee').value;
+    const select = document.getElementById('doc-employee');
+    const empId = select.value;
+    const employeeName = select.options[select.selectedIndex]?.textContent || 'Selected employee';
+
     if (!empId) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">Select an employee above to view their documents.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#64748b;">Select an employee above to view their documents.</td></tr>';
         return;
     }
 
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#64748b;">Loading documents...</td></tr>';
+
     try {
-        const res = await fetch(`/api/documents/${empId}`);
+        const res = await fetch(`/api/documents/${empId}`, { credentials: 'same-origin' });
+        if (!res.ok) {
+            const message = await res.text();
+            throw new Error(message || 'Could not load documents');
+        }
         const docs = await res.json();
         
         if (!docs || docs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No documents found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#64748b;">No documents found for this employee.</td></tr>';
             return;
         }
 
         tbody.innerHTML = docs.map(doc => `
             <tr>
-                <td>${doc.name}</td>
-                <td>${doc.employeeId}</td>
+                <td>${escapeHtml(doc.name)}</td>
+                <td>${escapeHtml(employeeName)}</td>
                 <td>${new Date(doc.createdAt).toLocaleDateString()}</td>
-                <td><a href="${doc.fileUrl}" target="_blank" class="btn btn-outline" style="padding: 2px 8px; font-size: 12px; text-decoration: none;">Download</a></td>
+                <td><a href="${doc.fileUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding: 2px 8px; font-size: 12px; text-decoration: none;">Download</a></td>
             </tr>
         `).join('');
     } catch(err) {
-        showToast('Error loading documents');
+        console.error('Error loading documents:', err);
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color:#ef4444;">Error loading documents.</td></tr>';
+        showToast('Error loading documents', 'error');
     }
 }
 
 async function handleDocUpload(e) {
     e.preventDefault();
     const file = document.getElementById('doc-file').files[0];
-    const name = document.getElementById('doc-name').value;
+    const name = document.getElementById('doc-name').value.trim();
     const empId = document.getElementById('doc-employee').value;
 
     if (!empId) return showToast('Please select an employee first', 'error');
+    if (!file) return showToast('Please choose a file first', 'error');
+    if (!name) return showToast('Please enter a document name', 'error');
 
     const formData = new FormData();
     formData.append('document', file);
@@ -988,6 +1027,7 @@ async function handleDocUpload(e) {
     try {
         const res = await fetch('/api/documents/upload', {
             method: 'POST',
+            credentials: 'same-origin',
             body: formData
         });
         if(res.ok) {
@@ -996,9 +1036,11 @@ async function handleDocUpload(e) {
             document.getElementById('doc-name').value = '';
             loadDocuments();
         } else {
-            showToast('Upload failed', 'error');
+            const err = await res.json().catch(() => ({}));
+            showToast(err.message || 'Upload failed', 'error');
         }
     } catch(err) {
+        console.error('Error uploading document:', err);
         showToast('Error uploading document', 'error');
     }
 }
@@ -1009,8 +1051,11 @@ async function loadOrgChart() {
     container.innerHTML = '<div>Loading...</div>';
     
     try {
-        const res = await fetch('/api/admin/org-tree');
-        if(!res.ok) throw new Error('Could not load org tree');
+        const res = await fetch('/api/admin/org-tree', { credentials: 'same-origin' });
+        if(!res.ok) {
+            const message = await res.text();
+            throw new Error(message || 'Could not load org tree');
+        }
         const tree = await res.json();
         
         if(!tree || tree.length === 0) {
@@ -1021,9 +1066,9 @@ async function loadOrgChart() {
         const renderNode = (node) => {
             return `
                 <div style="margin-left: 20px; border-left: 2px solid var(--border-color); padding-left: 10px; margin-bottom: 10px;">
-                    <div style="background: var(--bg-surface); padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); display: inline-block; min-width: 200px;">
-                        <strong>${node.name}</strong>
-                        <div style="font-size: 0.85em; color: var(--text-secondary);">${node.position || 'Employee'}</div>
+                    <div style="background: var(--surface-color); padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); display: inline-block; min-width: 200px;">
+                        <strong>${escapeHtml(node.name)}</strong>
+                        <div style="font-size: 0.85em; color: var(--text-secondary);">${escapeHtml(node.position || 'Employee')}</div>
                     </div>
                     ${node.children && node.children.length > 0 ? node.children.map(renderNode).join('') : ''}
                 </div>

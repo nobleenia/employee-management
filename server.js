@@ -33,8 +33,11 @@ app.use('/api/employees', authenticate, employeeRoutes);
 app.use('/api/dashboard', authenticate, dashboardRoutes);
 app.use('/api/leave-requests', authenticate, leaveRequestRoutes);
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok' });
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    message: "Employee management app is running"
+  });
 });
 
 app.get('/', (req, res) => {
@@ -65,7 +68,7 @@ async function startServer() {
   await mongoose.connect(process.env.MONGO_URI);
   console.log('Connected to MongoDB');
 
-  const PORT = process.env.PORT || 3000;
+  const PORT = process.env.PORT || 3030;
   app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
   });
